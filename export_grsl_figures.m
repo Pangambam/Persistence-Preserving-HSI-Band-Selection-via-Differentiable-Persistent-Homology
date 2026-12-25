@@ -3,6 +3,7 @@
 %  the verified journal_suite_results.mat dataset.
 
 load('journal_suite_results.mat');
+load('round2_revision_results.mat');
 if ~exist('manuscript', 'dir'), mkdir('manuscript'); end
 
 styles = {'-o', ':d', '--s', '-.^', ':v', '-p', '--*', '-.x', ':+', '--h'};
@@ -48,45 +49,59 @@ lg1.Layout.Tile = 'south';
 exportgraphics(f1, fullfile('manuscript', 'fig_grsl_sweep.pdf'), 'ContentType', 'vector');
 close(f1);
 
-%% Figure 2: Robustness Suite (1 x 3 double-column: Corruption OA, Clean %, Low-Sample OA)
+%% Figure 2: Robustness Suite (1 x 3 double-column: 5-Draw Noise Stress & Low-Sample with Uniform)
 f2 = figure('Visible', 'off', 'Units', 'inches', 'Position', [1, 1, 7.2, 2.35]);
 t2 = tiledlayout(1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 
-% Panel (a): Indian Pines Noise-Band Corruption OA
+% Concatenate 0% clean 3-seed baseline + 10%/20% 5-draw means across all 10 methods
+all_10_names = {'PP-HBS', 'IVFS', 'OCF', 'WaLuMI', 'ASPS', 'E-FDPC', 'OPBS', 'CorrGraph', 'MVPCA', 'Uniform'};
+ip_noise_curve = zeros(3, 10);
+pu_noise_curve = zeros(3, 10);
+ip_noise_curve(1, :) = squeeze(sweep_oa_mean(1, 3, :))'; % k=15 clean (0%)
+pu_noise_curve(1, :) = squeeze(sweep_oa_mean(2, 3, :))';
+ip_noise_curve(2:3, 1:9) = squeeze(mean(multidraw_oa(1, :, :, :), 3));
+pu_noise_curve(2:3, 1:9) = squeeze(mean(multidraw_oa(2, :, :, :), 3));
+ip_noise_curve(2:3, 10)  = squeeze(mean(unif_draw_oa(1, :, :), 3))';
+pu_noise_curve(2:3, 10)  = squeeze(mean(unif_draw_oa(2, :, :), 3))';
+
+% Panel (a): Indian Pines 5-Draw Noise-Band Corruption OA
 ax1 = nexttile; hold(ax1, 'on');
-for mi = 1:numel(stress_methods)
+for mi = 1:10
     lw = 1.05; ms = 4.0;
     if mi == 1, lw = 2.0; ms = 5.0; elseif mi == 2, lw = 1.35; ms = 4.4; end
-    plot(ax1, corrupt_fracs * 100, squeeze(stress_oa(1, :, mi)), styles{mi}, ...
+    plot(ax1, [0 10 20], ip_noise_curve(:, mi), styles{mi}, ...
         'Color', colors(mi, :), 'LineWidth', lw, 'MarkerSize', ms);
 end
 xlabel(ax1, 'Corrupted Bands (%)', 'FontSize', 8);
 ylabel(ax1, 'Indian Pines OA (%)', 'FontSize', 8);
-title(ax1, '(a) Mixed-Noise Stress', 'FontSize', 8.5, 'FontWeight', 'bold');
+title(ax1, '(a) 5-Draw IP Noise Stress', 'FontSize', 8.5, 'FontWeight', 'bold');
 set(ax1, 'FontSize', 7.5, 'XTick', [0 10 20]); ylim(ax1, [18 84]);
 grid(ax1, 'on'); box(ax1, 'on');
 
-% Panel (b): Pavia University Noise-Band Corruption OA
+% Panel (b): Pavia University 5-Draw Noise-Band Corruption OA
 ax2 = nexttile; hold(ax2, 'on');
-for mi = 1:numel(stress_methods)
+for mi = 1:10
     lw = 1.05; ms = 4.0;
     if mi == 1, lw = 2.0; ms = 5.0; elseif mi == 2, lw = 1.35; ms = 4.4; end
-    plot(ax2, corrupt_fracs * 100, squeeze(stress_oa(2, :, mi)), styles{mi}, ...
+    plot(ax2, [0 10 20], pu_noise_curve(:, mi), styles{mi}, ...
         'Color', colors(mi, :), 'LineWidth', lw, 'MarkerSize', ms);
 end
 xlabel(ax2, 'Corrupted Bands (%)', 'FontSize', 8);
 ylabel(ax2, 'PaviaU OA (%)', 'FontSize', 8);
-title(ax2, '(b) PaviaU Noise Stress', 'FontSize', 8.5, 'FontWeight', 'bold');
-set(ax2, 'FontSize', 7.5, 'XTick', [0 10 20]); ylim(ax2, [48 93]);
+title(ax2, '(b) 5-Draw PaviaU Noise Stress', 'FontSize', 8.5, 'FontWeight', 'bold');
+set(ax2, 'FontSize', 7.5, 'XTick', [0 10 20]); ylim(ax2, [45 93]);
 grid(ax2, 'on'); box(ax2, 'on');
 
-% Panel (c): Low-Training-Sample Ratio on Indian Pines
+% Panel (c): Low-Training-Sample Ratio on Indian Pines (including Uniform)
 ax3 = nexttile; hold(ax3, 'on');
-for li = 1:numel(low_sample_methods)
+low_plot_idx = [1:7, 10]; % PP-HBS..OPBS plus Uniform
+low_oa_full = [low_sample_oa, uniform_low_sample_oa(:)];
+for li = 1:numel(low_plot_idx)
+    ci = low_plot_idx(li);
     lw = 1.05; ms = 4.0;
-    if li == 1, lw = 2.0; ms = 5.0; elseif li == 2, lw = 1.35; ms = 4.4; end
-    plot(ax3, train_ratios_grid * 100, low_sample_oa(:, li), styles{li}, ...
-        'Color', colors(li, :), 'LineWidth', lw, 'MarkerSize', ms);
+    if ci == 1, lw = 2.0; ms = 5.0; elseif ci == 2, lw = 1.35; ms = 4.4; end
+    plot(ax3, train_ratios_grid * 100, low_oa_full(:, li), styles{ci}, ...
+        'Color', colors(ci, :), 'LineWidth', lw, 'MarkerSize', ms);
 end
 xlabel(ax3, 'Training Samples (%)', 'FontSize', 8);
 ylabel(ax3, 'Indian Pines OA (%)', 'FontSize', 8);
@@ -94,7 +109,7 @@ title(ax3, '(c) Low-Sample Robustness', 'FontSize', 8.5, 'FontWeight', 'bold');
 set(ax3, 'FontSize', 7.5, 'XTick', [2 5 10 15]); ylim(ax3, [52 84]);
 grid(ax3, 'on'); box(ax3, 'on');
 
-lg2 = legend(ax1, stress_methods, 'Orientation', 'horizontal', 'NumColumns', 5, 'FontSize', 7.5);
+lg2 = legend(ax1, all_10_names, 'Orientation', 'horizontal', 'NumColumns', 5, 'FontSize', 7.5);
 lg2.Layout.Tile = 'south';
 exportgraphics(f2, fullfile('manuscript', 'fig_grsl_robustness.pdf'), 'ContentType', 'vector');
 close(f2);

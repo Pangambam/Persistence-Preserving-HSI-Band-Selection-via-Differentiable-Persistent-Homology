@@ -5,6 +5,7 @@
 
 clear; clc; close all;
 load('journal_suite_results.mat');
+load('round2_revision_results.mat');
 out_dir = fullfile(pwd, 'springer_manuscript');
 if ~exist(out_dir, 'dir'), mkdir(out_dir); end
 
@@ -300,47 +301,102 @@ grid(ax2, 'on'); box(ax2, 'on');
 exportgraphics(f_ab, fullfile(out_dir, 'fig_sn_ablation_landmarks.pdf'), 'ContentType', 'vector');
 close(f_ab);
 
-% 4-panel Robustness figure (2 x 2)
+% 4-panel Robustness figure (2 x 2) using 5-Draw Multi-Noise & Uniform
 f_rob = figure('Visible', 'off', 'Units', 'inches', 'Position', [1, 1, 7.2, 4.7]);
 tiledlayout(2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
+all_10_names = {'PP-HBS', 'IVFS', 'OCF', 'WaLuMI', 'ASPS', 'E-FDPC', 'OPBS', 'CorrGraph', 'MVPCA', 'Uniform'};
+ip_noise_m = zeros(3, 10); pu_noise_m = zeros(3, 10); ip_clean_pct_m = zeros(3, 10);
+ip_noise_m(1, :) = squeeze(sweep_oa_mean(1, 3, :))';
+pu_noise_m(1, :) = squeeze(sweep_oa_mean(2, 3, :))';
+ip_noise_m(2:3, 1:9) = squeeze(mean(multidraw_oa(1, :, :, :), 3));
+pu_noise_m(2:3, 1:9) = squeeze(mean(multidraw_oa(2, :, :, :), 3));
+ip_noise_m(2:3, 10)  = squeeze(mean(unif_draw_oa(1, :, :), 3))';
+pu_noise_m(2:3, 10)  = squeeze(mean(unif_draw_oa(2, :, :), 3))';
+
+ip_clean_pct_m(1, :) = 100.0;
+ip_clean_pct_m(2:3, 1:9) = 100.0 * squeeze(mean(multidraw_clean_cnt(1, :, :, :), 3)) / 15.0;
+ip_clean_pct_m(2:3, 10)  = 100.0 * squeeze(mean(unif_draw_clean(1, :, :), 3))' / 15.0;
+
 ax1 = nexttile; hold(ax1, 'on');
-for mi = 1:numel(stress_methods)
+for mi = 1:10
     lw = 1.05; ms = 4.2; if mi==1, lw=2.0; ms=5.0; elseif mi==2, lw=1.35; ms=4.4; end
-    plot(ax1, corrupt_fracs*100, squeeze(stress_oa(1,:,mi)), styles{mi}, 'Color', colors(mi,:), 'LineWidth', lw, 'MarkerSize', ms);
+    plot(ax1, [0 10 20], ip_noise_m(:,mi), styles{mi}, 'Color', colors(mi,:), 'LineWidth', lw, 'MarkerSize', ms);
 end
 xlabel(ax1, 'Corrupted Bands (%)', 'FontSize', 8); ylabel(ax1, 'Indian Pines OA (%)', 'FontSize', 8);
-title(ax1, '(a) Indian Pines Mixed-Noise Stress', 'FontSize', 8.5, 'FontWeight', 'bold');
+title(ax1, '(a) Indian Pines 5-Draw Noise Stress', 'FontSize', 8.5, 'FontWeight', 'bold');
 set(ax1, 'XTick', [0 10 20], 'FontSize', 7.5); ylim(ax1, [18 84]); grid(ax1, 'on'); box(ax1, 'on');
 
 ax2 = nexttile;
-b_cl = bar(ax2, corrupt_fracs*100, squeeze(stress_clean_pct(1,:,:)));
-for mi = 1:numel(stress_methods), b_cl(mi).FaceColor = colors(mi,:); end
-xlabel(ax2, 'Corrupted Bands (%)', 'FontSize', 8); ylabel(ax2, 'Clean Bands Retained (%)', 'FontSize', 8);
-title(ax2, '(b) Indian Pines Clean-Band Retention', 'FontSize', 8.5, 'FontWeight', 'bold');
+b_cl = bar(ax2, [0 10 20], ip_clean_pct_m);
+for mi = 1:10, b_cl(mi).FaceColor = colors(mi,:); end
+xlabel(ax2, 'Corrupted Bands (%)', 'FontSize', 8); ylabel(ax2, 'Selected Clean Bands (%)', 'FontSize', 8);
+title(ax2, '(b) Indian Pines Clean-Band Precision', 'FontSize', 8.5, 'FontWeight', 'bold');
 set(ax2, 'XTick', [0 10 20], 'FontSize', 7.5); ylim(ax2, [0 108]); grid(ax2, 'on'); box(ax2, 'on');
 
 ax3 = nexttile; hold(ax3, 'on');
-for mi = 1:numel(stress_methods)
+for mi = 1:10
     lw = 1.05; ms = 4.2; if mi==1, lw=2.0; ms=5.0; elseif mi==2, lw=1.35; ms=4.4; end
-    plot(ax3, corrupt_fracs*100, squeeze(stress_oa(2,:,mi)), styles{mi}, 'Color', colors(mi,:), 'LineWidth', lw, 'MarkerSize', ms);
+    plot(ax3, [0 10 20], pu_noise_m(:,mi), styles{mi}, 'Color', colors(mi,:), 'LineWidth', lw, 'MarkerSize', ms);
 end
 xlabel(ax3, 'Corrupted Bands (%)', 'FontSize', 8); ylabel(ax3, 'PaviaU OA (%)', 'FontSize', 8);
-title(ax3, '(c) PaviaU Mixed-Noise Stress', 'FontSize', 8.5, 'FontWeight', 'bold');
-set(ax3, 'XTick', [0 10 20], 'FontSize', 7.5); ylim(ax3, [48 93]); grid(ax3, 'on'); box(ax3, 'on');
+title(ax3, '(c) PaviaU 5-Draw Noise Stress', 'FontSize', 8.5, 'FontWeight', 'bold');
+set(ax3, 'XTick', [0 10 20], 'FontSize', 7.5); ylim(ax3, [45 93]); grid(ax3, 'on'); box(ax3, 'on');
 
 ax4 = nexttile; hold(ax4, 'on');
-for li = 1:numel(low_sample_methods)
-    lw = 1.05; ms = 4.2; if li==1, lw=2.0; ms=5.0; elseif li==2, lw=1.35; ms=4.4; end
-    plot(ax4, train_ratios_grid*100, low_sample_oa(:,li), styles{li}, 'Color', colors(li,:), 'LineWidth', lw, 'MarkerSize', ms);
+low_plot_idx = [1:7, 10];
+low_oa_full = [low_sample_oa, uniform_low_sample_oa(:)];
+for li = 1:numel(low_plot_idx)
+    ci = low_plot_idx(li);
+    lw = 1.05; ms = 4.2; if ci==1, lw=2.0; ms=5.0; elseif ci==2, lw=1.35; ms=4.4; end
+    plot(ax4, train_ratios_grid*100, low_oa_full(:,li), styles{ci}, 'Color', colors(ci,:), 'LineWidth', lw, 'MarkerSize', ms);
 end
 xlabel(ax4, 'Training Samples (%)', 'FontSize', 8); ylabel(ax4, 'Indian Pines OA (%)', 'FontSize', 8);
 title(ax4, '(d) Low-Training-Sample Sensitivity', 'FontSize', 8.5, 'FontWeight', 'bold');
 set(ax4, 'XTick', [2 5 10 15], 'FontSize', 7.5); ylim(ax4, [52 84]); grid(ax4, 'on'); box(ax4, 'on');
 
-lg2 = legend(ax1, stress_methods, 'Orientation', 'horizontal', 'NumColumns', 5, 'FontSize', 7.2);
+lg2 = legend(ax1, all_10_names, 'Orientation', 'horizontal', 'NumColumns', 5, 'FontSize', 7.2);
 lg2.Layout.Tile = 'south';
 exportgraphics(f_rob, fullfile(out_dir, 'fig_sn_robustness.pdf'), 'ContentType', 'vector');
 close(f_rob);
+
+% Controlled ablation & common-sample / boundary figure (1 x 2)
+f_ctrl = figure('Visible', 'off', 'Units', 'inches', 'Position', [1, 1, 7.2, 2.7]);
+tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+ax_c1 = nexttile;
+ctrl_oa_mat = zeros(4, 4); % rows: IP Clean, IP Noisy, PaviaU Clean, PaviaU Noisy; cols: DistMat, H0, H0+H1, UnifScr
+for m = 1:4
+    ctrl_oa_mat(1, m) = ctrl_res(1, 1, m).oa_mean;
+    ctrl_oa_mat(2, m) = ctrl_res(1, 2, m).oa_mean;
+    ctrl_oa_mat(3, m) = ctrl_res(2, 1, m).oa_mean;
+    ctrl_oa_mat(4, m) = ctrl_res(2, 2, m).oa_mean;
+end
+bc1 = bar(ax_c1, ctrl_oa_mat);
+c_bar_cols = [0.85 0.33 0.10; 0.15 0.60 0.25; 0.00 0.38 0.78; 0.45 0.45 0.45];
+for m = 1:4, bc1(m).FaceColor = c_bar_cols(m, :); end
+set(ax_c1, 'XTick', 1:4, 'XTickLabel', {'IP Clean', 'IP 20% Noise', 'PaviaU Clean', 'PaviaU 20%'}, 'FontSize', 7.2);
+ylabel(ax_c1, 'RBF-SVM OA (%)', 'FontSize', 8.2); ylim(ax_c1, [66 98]);
+title(ax_c1, '(a) Controlled Loss Comparison (Fixed Mask/Pool)', 'FontSize', 8.5, 'FontWeight', 'bold');
+legend(ax_c1, {'DistMat-Norm', 'H_0-Only', 'H_0+H_1 (PP-HBS)', 'Uniform-Screened'}, 'FontSize', 6.5, 'NumColumns', 2, 'Location', 'northwest');
+grid(ax_c1, 'on'); box(ax_c1, 'on');
+
+ax_c2 = nexttile;
+c5k_mat = zeros(4, 3); % Full-Cube PP-HBS, Common-5k PP-HBS (NoSp), Common-5k IVFS
+for d = 1:4
+    c5k_mat(d, 1) = part1(d).results(2).svm.oa_mean;
+    c5k_mat(d, 2) = common5k_res(d).pp_5k_nos.oa_mean;
+    c5k_mat(d, 3) = common5k_res(d).ivfs.oa_mean;
+end
+bc2 = bar(ax_c2, c5k_mat);
+bc2(1).FaceColor = [0.00 0.38 0.78]; bc2(2).FaceColor = [0.30 0.75 0.93]; bc2(3).FaceColor = [0.85 0.15 0.45];
+set(ax_c2, 'XTick', 1:4, 'XTickLabel', {'Indian Pines', 'Salinas', 'PaviaU', 'PaviaC'}, 'FontSize', 7.2);
+ylabel(ax_c2, '5-Seed RBF-SVM OA (%)', 'FontSize', 8.2); ylim(ax_c2, [68 101]);
+title(ax_c2, '(b) Common 5,000-Pixel Sample vs Full Scene', 'FontSize', 8.5, 'FontWeight', 'bold');
+legend(ax_c2, {'PP-HBS (45k+2D)', 'PP-HBS (5k Shared)', 'IVFS (5k Shared)'}, 'FontSize', 6.8, 'Location', 'southeast');
+grid(ax_c2, 'on'); box(ax_c2, 'on');
+
+exportgraphics(f_ctrl, fullfile(out_dir, 'fig_sn_round2_controls.pdf'), 'ContentType', 'vector');
+close(f_ctrl);
 
 fprintf('\nExported all Springer Nature vector figures to %s\n', out_dir);
